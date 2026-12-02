@@ -38,14 +38,20 @@ cd notebooks && jupyter lab        # then run 01 → 02 → 03
 | 1 | `01_data.ipynb` | Download and check the data; arms, knockouts, guides per cell; antibody signal vs background; Papalexi at a glance | `data/*.h5ad` | download + 1 min |
 | 2 | `02_effects.ipynb` | Paper normalization; keep 10 measurable antibodies; single-guide cells; effect of each knockout within each arm; positive controls | `results/effects.csv` | < 1 min |
 | 3 | `03_expected_surface.ipynb` | RNA features; two-route model and baselines; 5-fold cross-fitting × 3 seeds; gate 1 (accuracy) and gate 2 (negative control) | `results/gate1.csv`, `gate2.csv`, `decomposition.csv` | ~3 min (GPU), needs ~16 GB RAM |
+| 4 | `04_ranking.ipynb` | Rank all 231 knockouts × 10 proteins × 3 arms with a permutation null and BH FDR (gate 3); refit per arm to diagnose the co-culture gap | `results/gate3.csv`, `diagnostic.csv` | ~3 min (GPU) |
+| 5 | `05_papalexi.ipynb` | Same model on Papalexi 2021 (its own normalization): does it recover CMTM6 → PD-L1? | `results/papalexi.csv` | ~30 s |
 
-`notebooks/c8.py` holds the shared paths, loaders and plot style.
+`notebooks/c8.py` holds the shared paths, loaders, protein normalization, the two-route model and the plot style, so sessions 3–5 run the same code.
 
 ## Results so far
 
 - **Gate 1.** On 38,649 held-out control cells, the two-route model predicts the 10 proteins with Pearson r 0.42–0.75, the best for every protein, but only 0.01–0.02 above ridge regression.
 - **Gate 2, passed** (rule fixed before the first run). RNA explains the IFN-γ-pathway knockouts' drops in PD-L1 and MHC-I: ratio ΔRNA/Δmeasured 0.87–1.33 in the IFN-γ arm. In co-culture, MHC-I is borderline at 0.50–0.55: about half of that drop is not explained by RNA. The lowest ratio was 0.5001 in one run and 0.5037 in a rerun (GPU training is not bit-exact), so this pass is within run-to-run noise. This is the current open question.
 - **Contrast.** TAPBP and B2M lower MHC-I with no RNA-explained change (ratio −0.13 to +0.02).
+- **Gate 3, criterion (a) passed, (b) failed.** B2M and TAPBP rank 1 and 2 for MHC-I in every arm and seed (a). But EEF1G, ILF2 and MYC are still in the MHC-I top 10, none of them significant (b). Of ~6,900 tests per seed, 67–69 reach FDR < 0.05 in all three seeds (the count moves because ~14 cells sit on the FDR boundary and GPU training is not bit-exact).
+- **New candidates.** ITGA3 → CD49f (+0.62 to +0.87) and SSR2 → CD9 (+0.40 to +0.48), both rank 1 in all three arms. Neither has been checked against the literature yet.
+- **The co-culture gap is not a pooling artefact.** Refitting the model inside each arm moves the MHC-I ratios only from 0.50–0.55 to 0.50–0.60.
+- **Independent validation.** On Papalexi 2021, CMTM6 → PD-L1 ranks 1 of 25 with an RNA-explained share of −0.09 to −0.07 (protein −0.193, CD274 mRNA +0.008) — a known protein-layer regulator recovered in a dataset the model was not tuned on. The negative control fails there (IFN-γ-pathway shares 0.43–0.49): every cell in that experiment has seen IFN-γ, there are only 2,386 control cells, and we did not apply the paper's mixscape filter.
 
 ![gate 2](figures/fig4_gate2.png)
 
